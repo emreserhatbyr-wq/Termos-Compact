@@ -11,6 +11,7 @@ M=http://deb.debian.org/debian/
 lb config --mode debian --distribution bookworm --architectures amd64 \
   --parent-distribution bookworm --mirror-bootstrap $M --mirror-chroot $M --mirror-binary $M \
   --parent-mirror-bootstrap $M --parent-mirror-chroot $M --parent-mirror-binary $M \
+  --apt-recommends false \
   --binary-images iso-hybrid --debian-installer none \
   --archive-areas "main contrib non-free non-free-firmware" \
   --iso-application "termOS Compact Edition" --iso-volume "TERMOS_CE" \
@@ -18,8 +19,8 @@ lb config --mode debian --distribution bookworm --architectures amd64 \
 
 mkdir -p config/package-lists
 cat > config/package-lists/termos.list.chroot <<EOP
-xserver-xorg xinit chromium network-manager network-manager-gnome
-firmware-linux firmware-iwlwifi firmware-realtek fonts-dejavu
+xserver-xorg-core xserver-xorg-input-all xserver-xorg-video-all xinit x11-xserver-utils dbus-x11
+chromium network-manager network-manager-gnome fonts-dejavu firmware-linux-free
 EOP
 
 # termOS arayüzü
