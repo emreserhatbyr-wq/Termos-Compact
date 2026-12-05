@@ -1,0 +1,50 @@
+#!/bin/bash
+# termOS Compact Edition - ISO derleme betiği
+# Gereksinim: Debian/Ubuntu bir bilgisayar, root yetkisi, internet.
+# Kullanım: termos.html ile aynı klasörde:  sudo bash build-termos-iso.sh
+set -e
+[ -f termos.html ] || { echo "termos.html bu klasörde olmalı"; exit 1; }
+command -v lb >/dev/null || { apt-get update && apt-get install -y live-build debootstrap debian-archive-keyring; }
+rm -rf build && mkdir build && cd build
+
+lb config --distribution bookworm --architectures amd64 \
+  --binary-images iso-hybrid --debian-installer none \
+  --archive-areas "main contrib non-free non-free-firmware" \
+  --iso-application "termOS Compact Edition" --iso-volume "TERMOS_CE" \
+  --bootappend-live "boot=live components quiet hostname=termos username=user"
+
+mkdir -p config/package-lists
+cat > config/package-lists/termos.list.chroot <<EOP
+xserver-xorg xinit chromium network-manager network-manager-gnome
+firmware-linux firmware-iwlwifi firmware-realtek fonts-dejavu
+EOP
+
+# termOS arayüzü
+mkdir -p config/includes.chroot/opt/termos
+cp ../termos.html config/includes.chroot/opt/termos/index.html
+
+# Otomatik giriş (tty1)
+D=config/includes.chroot/etc/systemd/system/getty@tty1.service.d
+mkdir -p $D
+cat > $D/autologin.conf <<EOP
+[Service]
+ExecStart=
+ExecStart=-/sbin/agetty --autologin user --noclear %I \$TERM
+EOP
+
+# Girişten sonra X + tam ekran termOS
+S=config/includes.chroot/etc/skel
+mkdir -p $S
+cat > $S/.bash_profile <<'EOP'
+[ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && exec startx
+EOP
+cat > $S/.xinitrc <<'EOP'
+xsetroot -solid '#0b3c7a'
+nm-applet &
+exec chromium --kiosk --no-sandbox --no-first-run --disable-infobars \
+  --user-data-dir=/tmp/termos file:///opt/termos/index.html
+EOP
+
+lb build
+mv live-image-amd64.hybrid.iso ../termOS-Compact-Edition.iso
+echo "Hazır: termOS-Compact-Edition.iso (Rufus/balenaEtcher ile USB'ye yazın veya VirtualBox'ta açın)"
