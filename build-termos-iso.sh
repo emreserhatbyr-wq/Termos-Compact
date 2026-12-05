@@ -15,17 +15,22 @@ lb config --mode debian --distribution bookworm --architectures amd64 \
   --binary-images iso-hybrid --debian-installer none \
   --archive-areas "main contrib non-free non-free-firmware" \
   --iso-application "termOS Compact Edition" --iso-volume "TERMOS_CE" \
-  --bootappend-live "boot=live components quiet hostname=termos username=user"
+  --bootappend-live "boot=live components hostname=termos username=user"
 
 mkdir -p config/package-lists
 cat > config/package-lists/termos.list.chroot <<EOP
-xserver-xorg-core xserver-xorg-input-all xserver-xorg-video-all xinit x11-xserver-utils dbus-x11
+xserver-xorg-core xserver-xorg-legacy xserver-xorg-input-all xserver-xorg-video-all xserver-xorg-video-vmware
+xinit x11-xserver-utils dbus-x11 dbus-user-session libpam-systemd libgl1-mesa-dri
 chromium network-manager network-manager-gnome fonts-dejavu firmware-linux-free
 EOP
 
 # termOS arayüzü
 mkdir -p config/includes.chroot/opt/termos
 cp ../termos.html config/includes.chroot/opt/termos/index.html
+
+# Xorg normal kullanıcıyla başlayabilsin
+mkdir -p config/includes.chroot/etc/X11
+printf "allowed_users=anybody\nneeds_root_rights=yes\n" > config/includes.chroot/etc/X11/Xwrapper.config
 
 # Otomatik giriş (tty1)
 D=config/includes.chroot/etc/systemd/system/getty@tty1.service.d
@@ -40,12 +45,12 @@ EOP
 S=config/includes.chroot/etc/skel
 mkdir -p $S
 cat > $S/.bash_profile <<'EOP'
-[ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && exec startx
+[ -z "$DISPLAY" ] && [ "$(tty)" = /dev/tty1 ] && startx
 EOP
 cat > $S/.xinitrc <<'EOP'
 xsetroot -solid '#0b3c7a'
 nm-applet &
-exec chromium --kiosk --no-sandbox --no-first-run --disable-infobars \
+exec chromium --kiosk --no-sandbox --disable-gpu --disable-dev-shm-usage --no-first-run --disable-infobars \
   --user-data-dir=/tmp/termos file:///opt/termos/index.html
 EOP
 
